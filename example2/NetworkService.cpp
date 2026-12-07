@@ -60,6 +60,28 @@ bool hasWifiCredentials() {
   return wifiSsid.length() > 0;
 }
 
+uint32_t deviceSuffix() {
+  return static_cast<uint32_t>(ESP.getEfuseMac() & 0xFFFFFF);
+}
+
+String deviceHostname() {
+  char hostname[16];
+  snprintf(hostname, sizeof(hostname), "Daly-BMS-%06lX",
+           static_cast<unsigned long>(deviceSuffix()));
+  return String(hostname);
+}
+
+void configureWifiIdentity() {
+  const String hostname = deviceHostname();
+  if (!WiFi.setHostname(hostname.c_str())) {
+    DEBUG_SERIAL.printf("Could not set Wi-Fi hostname to %s.\n",
+                        hostname.c_str());
+  } else {
+    DEBUG_SERIAL.printf("Wi-Fi hostname: %s\n", hostname.c_str());
+  }
+  DEBUG_SERIAL.printf("ESP32 Wi-Fi MAC: %s\n", WiFi.macAddress().c_str());
+}
+
 void handleWiFiEvent(WiFiEvent_t event) {
   if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
     wifiAttemptInProgress = false;
@@ -103,12 +125,11 @@ void startProvisioningAP() {
     DEBUG_SERIAL.println("Could not enable Wi-Fi AP mode; will retry.");
     return;
   }
+  configureWifiIdentity();
   configureWifiTxPower();
-  const uint32_t chipSuffix =
-      static_cast<uint32_t>(ESP.getEfuseMac() & 0xFFFFFF);
   char suffix[7];
   snprintf(suffix, sizeof(suffix), "%06lX",
-           static_cast<unsigned long>(chipSuffix));
+           static_cast<unsigned long>(deviceSuffix()));
   apSsid = String("Daly-BMS-") + suffix;
   apPassword = String("Bms-") + suffix;
   DEBUG_SERIAL.printf("Starting setup network %s...\n", apSsid.c_str());
@@ -182,6 +203,7 @@ void begin() {
   }
 
   WiFi.mode(WIFI_STA);
+  configureWifiIdentity();
   startWifiConnection();
   wifiConnectStartedAt = millis();
 }
@@ -204,7 +226,11 @@ void loop() {
       DEBUG_SERIAL.println("Wi-Fi connected; setup access point stopped.");
     }
     if (!wifiConnectedReported) {
-      DEBUG_SERIAL.printf("Wi-Fi connected: %s\n", WiFi.localIP().toString().c_str());
+      const String ip = WiFi.localIP().toString();
+      const String mac = WiFi.macAddress();
+      const String hostname = deviceHostname();
+      DEBUG_SERIAL.printf("Wi-Fi connected: hostname=%s, IP=%s, ESP32 Wi-Fi MAC=%s\n",
+                          hostname.c_str(), ip.c_str(), mac.c_str());
       wifiConnectedReported = true;
     }
     if (!ntpConfigured) {

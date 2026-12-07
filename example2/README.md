@@ -50,17 +50,33 @@ debug serial monitor to trigger an immediate discovery scan. When `BMS_MACS` is
 explicitly configured, scans only refresh those configured targets; they do not
 add unlisted devices.
 
+BLE scans can occasionally find transient or unrelated devices. Wi-Fi/Bluetooth
+modules may advertise briefly when they wake, and sleeping BMS units have also
+been observed waking for short periods. This can result in apparent phantom
+devices such as `DL-F1C149101639` (with your MAC), sometimes with telemetry identical to another
+BMS or with zero values. An unrelated device named `dji osmo` has also appeared
+among polling targets; the reason is unknown. Treat newly discovered devices as
+unconfirmed until their MAC address and valid BMS telemetry have been checked.
+
 ## Wi-Fi and NTP
 
 On first boot, the device starts a protected setup access point when no Wi-Fi
 credentials are stored. Connect to the `Daly-BMS-<suffix>` network; its SSID,
 password, and IP address are shown on the OLED while setup is active and
-printed to the selected debug port at 115200 baud. Open
-`http://192.168.4.1/wifi` to configure the network. The setup page is also
-available at `http://<device-ip>/wifi` during normal operation, so credentials
-can be changed without a reset button. Saving credentials stores them in NVS
-and restarts the device. Stored credentials take precedence over the optional
+printed to the selected debug port at 115200 baud. The suffix is derived from
+the ESP32 chip ID and distinguishes boards. Open `http://192.168.4.1/wifi` to
+configure the network. The setup page is also available at
+`http://<device-ip>/wifi` during normal operation, so credentials can be
+changed without a reset button. Saving credentials stores them in NVS and
+restarts the device. Stored credentials take precedence over the optional
 `WIFI_SSID` and `WIFI_PASSWORD` defaults in `BmsConfig.h`.
+
+When connected to a router, the ESP32 uses `Daly-BMS-<suffix>` as its DHCP
+hostname. The debug output prints the hostname and ESP32 Wi-Fi MAC at startup,
+then prints the hostname, MAC, and assigned IP when connected. Use the hostname
+or MAC to identify the board in the router's DHCP/client list; routers may
+retain stale lease entries, so verify the MAC. Enter URLs with the `http://`
+prefix (for example, `http://<device-ip>/`); this firmware does not serve HTTPS.
 
 The setup access point has a five-minute timeout, after which the device
 restarts and begins setup again. If Wi-Fi has connected successfully since
